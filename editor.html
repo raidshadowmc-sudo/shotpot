@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>shotpot</title>
+    <link rel="stylesheet" href="/src/styles/app.css" />
+  </head>
+  <body class="editor-body">
+    <!-- Full-bleed infinite studio canvas -->
+    <main class="viewport" id="stage">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-emblem" aria-hidden="true"></div>
+        <h1 id="empty-title"></h1>
+        <p id="empty-sub"></p>
+        <div class="empty-actions">
+          <button class="btn btn-solid" id="empty-capture" type="button"></button>
+          <button class="btn btn-surface" id="empty-paste" type="button"></button>
+          <button class="btn btn-surface" id="empty-open" type="button"></button>
+        </div>
+        <div class="empty-keys">
+          <span class="empty-key-pair"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>S</kbd></span>
+          <span class="empty-key-pair"><kbd>Ctrl</kbd><kbd>V</kbd></span>
+          <span class="empty-key-pair"><kbd>Space</kbd></span>
+          <span class="empty-key-pair"><kbd>V</kbd></span>
+        </div>
+      </div>
+
+      <canvas id="preview-canvas" hidden></canvas>
+      <input type="text" class="inline-text-editor" id="inline-text-input" hidden />
+      <input id="file-input" type="file" accept="image/*" hidden />
+    </main>
+
+    <!-- Floating minimal top bar (drag region) -->
+    <header class="topbar" data-tauri-drag-region>
+      <div class="topbar-left" data-tauri-drag-region>
+        <div class="brand-chip" data-tauri-drag-region>
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">shotpot</span>
+        </div>
+        <span class="shortcut-chip" id="shortcut-pill">Ctrl+Shift+S</span>
+      </div>
+
+      <div class="topbar-right">
+        <div class="action-pill">
+          <button class="pill-btn" id="btn-new" type="button"></button>
+          <button class="pill-btn" id="btn-paste" type="button"></button>
+          <button class="pill-btn" id="btn-open" type="button"></button>
+        </div>
+
+        <div class="action-pill">
+          <button class="pill-btn pill-toggle" id="btn-prtsc" type="button"></button>
+          <button class="pill-btn" id="btn-lang" type="button">RU</button>
+        </div>
+
+        <div class="action-pill export-pill">
+          <button class="pill-btn" id="btn-pin" type="button"></button>
+          <button class="pill-btn" id="btn-copy" type="button"></button>
+          <button class="btn btn-solid btn-sm" id="btn-save" type="button"></button>
+        </div>
+
+        <div class="win-controls">
+          <button class="win-btn" id="win-min" type="button" aria-label="Minimize">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="6" x2="10" y2="6"/></svg>
+          </button>
+          <button class="win-btn" id="win-max" type="button" aria-label="Maximize">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.2"/></svg>
+          </button>
+          <button class="win-btn win-close" id="win-close" type="button" aria-label="Hide">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Floating right inspector island with contextual tabs -->
+    <aside class="inspector-island">
+      <div class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="frame" type="button" role="tab" id="tab-frame"></button>
+        <button class="tab-btn" data-tab="tool" type="button" role="tab" id="tab-tool"></button>
+      </div>
+
+      <!-- TAB 1: Frame & Backgrounds -->
+      <div class="tab-panel" id="panel-frame">
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title" id="lbl-backgrounds"></span>
+            <label class="inline-toggle">
+              <input type="checkbox" id="chk-grain" checked />
+              <span id="lbl-grain"></span>
+            </label>
+          </div>
+          <div class="bg-grid" id="bg-grid"></div>
+          <div class="color-row">
+            <span class="muted-label" id="lbl-solid"></span>
+            <input type="color" id="solid-color" value="#1e2438" />
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title" id="lbl-frame"></span>
+            <button class="icon-reset" id="btn-reset-frame" type="button" title="Reset"></button>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span class="slider-title"><span id="lbl-padding"></span><button class="slider-reset" data-reset="padding" type="button" title="56px"></button></span>
+              <span class="slider-val" id="val-padding">56px</span>
+            </div>
+            <input type="range" id="rng-padding" min="0" max="120" value="56" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span class="slider-title"><span id="lbl-radius"></span><button class="slider-reset" data-reset="radius" type="button" title="16px"></button></span>
+              <span class="slider-val" id="val-radius">16px</span>
+            </div>
+            <input type="range" id="rng-radius" min="0" max="48" value="16" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span class="slider-title"><span id="lbl-shadow"></span><button class="slider-reset" data-reset="shadow" type="button" title="55%"></button></span>
+              <span class="slider-val" id="val-shadow">55%</span>
+            </div>
+            <input type="range" id="rng-shadow" min="0" max="100" value="55" />
+          </div>
+        </div>
+
+        <div class="section">
+          <span class="section-title" id="lbl-chrome"></span>
+          <div class="seg-group" id="chrome-group">
+            <button class="seg-btn active" data-chrome="dots" type="button" id="chr-dots"></button>
+            <button class="seg-btn" data-chrome="dark" type="button" id="chr-dark"></button>
+            <button class="seg-btn" data-chrome="none" type="button" id="chr-none"></button>
+          </div>
+        </div>
+
+        <div class="section">
+          <span class="section-title" id="lbl-ratio"></span>
+          <div class="seg-group" id="ratio-group">
+            <button class="seg-btn active" data-ratio="auto" type="button">Auto</button>
+            <button class="seg-btn" data-ratio="16:9" type="button">16:9</button>
+            <button class="seg-btn" data-ratio="4:3" type="button">4:3</button>
+            <button class="seg-btn" data-ratio="1:1" type="button">1:1</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <span class="section-title" id="lbl-wm"></span>
+            <label class="inline-toggle">
+              <input type="checkbox" id="chk-wm" />
+              <span id="lbl-wm-on"></span>
+            </label>
+          </div>
+          <input type="text" class="wm-input" id="wm-text" value="@shotpot" maxlength="40" />
+          <div class="slider-row">
+            <div class="slider-head">
+              <span id="lbl-wm-opacity"></span>
+              <span class="slider-val" id="val-wm-opacity">45%</span>
+            </div>
+            <input type="range" id="rng-wm-opacity" min="10" max="100" value="45" />
+          </div>
+          <div class="seg-group" id="wm-pos-group">
+            <button class="seg-btn" data-wmpos="tl" type="button">↖</button>
+            <button class="seg-btn" data-wmpos="tr" type="button">↗</button>
+            <button class="seg-btn" data-wmpos="bl" type="button">↙</button>
+            <button class="seg-btn active" data-wmpos="br" type="button">↘</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Active Tool, Spotlight, Color & Layers -->
+      <div class="tab-panel" id="panel-tool" hidden>
+        <div class="section">
+          <span class="section-title" id="lbl-color"></span>
+          <div class="swatch-row" id="swatches"></div>
+        </div>
+
+        <div class="section">
+          <span class="section-title" id="lbl-tool-params"></span>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span class="slider-title"><span id="lbl-strength"></span><button class="slider-reset" data-reset="strength" type="button" title="14"></button></span>
+              <span class="slider-val" id="val-strength">14</span>
+            </div>
+            <input type="range" id="rng-strength" min="4" max="32" value="14" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span class="slider-title"><span id="lbl-dim"></span><button class="slider-reset" data-reset="dim" type="button" title="0%"></button></span>
+              <span class="slider-val" id="val-dim">0%</span>
+            </div>
+            <input type="range" id="rng-dim" min="0" max="88" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span class="slider-title"><span id="lbl-zoom"></span><button class="slider-reset" data-reset="zoom" type="button" title="106%"></button></span>
+              <span class="slider-val" id="val-zoom">106%</span>
+            </div>
+            <input type="range" id="rng-zoom" min="100" max="135" value="106" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span class="slider-title"><span id="lbl-spot-border"></span><button class="slider-reset" data-reset="spotBorder" type="button" title="2px"></button></span>
+              <span class="slider-val" id="val-spot-border">2px</span>
+            </div>
+            <input type="range" id="rng-spot-border" min="0" max="8" value="2" />
+          </div>
+        </div>
+
+        <div class="section layers-section">
+          <div class="section-head">
+            <span class="section-title" id="lbl-layers"></span>
+            <span class="layer-count" id="layer-count">0</span>
+          </div>
+          <div class="layers-list" id="layers-list"></div>
+        </div>
+      </div>
+
+      <div class="inspector-footer">
+        <span id="dims-label">0 × 0</span>
+        <span id="offline-label">100% offline</span>
+      </div>
+    </aside>
+
+    <!-- Bottom-left floating status & zoom pill -->
+    <div class="zoom-hud" id="zoom-hud" hidden>
+      <button class="zoom-btn" id="zoom-out" type="button" title="Ctrl + -" aria-label="Zoom out">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg>
+      </button>
+      <button class="zoom-val" id="zoom-reset" type="button" title="Ctrl + 0">100%</button>
+      <button class="zoom-btn" id="zoom-in" type="button" title="Ctrl + +" aria-label="Zoom in">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="3.5" y1="8" x2="12.5" y2="8"/><line x1="8" y1="3.5" x2="8" y2="12.5"/></svg>
+      </button>
+    </div>
+
+    <!-- Bottom-center Figma-style floating tool dock -->
+    <nav class="tool-dock" aria-label="Tools">
+      <button class="dock-btn" data-tool="select" type="button"></button>
+      <span class="dock-sep"></span>
+      <button class="dock-btn active" data-tool="spotlight" type="button"></button>
+      <button class="dock-btn" data-tool="blur" type="button"></button>
+      <button class="dock-btn" data-tool="pixel" type="button"></button>
+      <span class="dock-sep"></span>
+      <button class="dock-btn" data-tool="arrow" type="button"></button>
+      <button class="dock-btn" data-tool="rect" type="button"></button>
+      <button class="dock-btn" data-tool="ellipse" type="button"></button>
+      <button class="dock-btn" data-tool="pen" type="button"></button>
+      <button class="dock-btn" data-tool="step" type="button"></button>
+      <button class="dock-btn" data-tool="text" type="button"></button>
+      <button class="dock-btn" data-tool="eyedrop" type="button"></button>
+      <button class="dock-btn" data-tool="crop" type="button"></button>
+      <span class="dock-sep"></span>
+      <button class="dock-btn" id="btn-undo" type="button"></button>
+      <button class="dock-btn" id="btn-redo" type="button"></button>
+      <button class="dock-btn" id="btn-del" type="button"></button>
+      <button class="dock-btn" id="btn-clear" type="button"></button>
+    </nav>
+
+    <div class="crop-bar" id="crop-bar" hidden>
+      <span id="crop-dims">0 × 0</span>
+      <button class="btn btn-surface btn-sm" id="crop-cancel" type="button">Esc</button>
+      <button class="btn btn-solid btn-sm" id="crop-apply" type="button">Enter</button>
+    </div>
+
+    <div class="toast" id="toast" hidden>
+      <span id="toast-text"></span>
+      <button class="toast-action" id="toast-action" type="button" hidden></button>
+    </div>
+
+    <script type="module" src="/src/editor/main.ts"></script>
+  </body>
+</html>
