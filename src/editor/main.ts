@@ -15,6 +15,7 @@ import {
 } from "../lib/ipc";
 import { COPY, type Lang } from "../lib/i18n";
 import { BG_PRESETS, STROKE_COLORS } from "../lib/presets";
+import { clearRedactCache, createRedactSeed, renderSecureRedactPatch, type RedactRect } from "./redact";
 
 type Tool = "select" | "spotlight" | "blur" | "pixel" | "arrow" | "rect" | "ellipse" | "pen" | "step" | "text" | "eyedrop" | "crop";
 type WmPos = "tl" | "tr" | "bl" | "br";
@@ -31,6 +32,7 @@ interface Annotation {
   tool: Exclude<Tool, "select" | "eyedrop" | "crop">;
   color: string;
   size: number;
+  seed?: number;
   borderWidth?: number;
   text?: string;
   stepNum?: number;
@@ -512,6 +514,9 @@ function drawRedactedSource(target: HTMLCanvasElement, src: HTMLCanvasElement, l
   const tctx = target.getContext("2d")!;
   tctx.drawImage(src, 0, 0);
 
+  // Gather all redaction rectangles first so no box can sample outer border pixels
+  // that belong to an adjacent or overlapping redaction region.
+  const entries: { ann: Annotation; rect: RedactRect }[] = [];
   for (const a of list) {
     if (a.tool !== "blur" && a.tool !== "pixel") continue;
     const x = Math.max(0, Math.round(Math.min(a.x1, a.x2)));
@@ -519,40 +524,23 @@ function drawRedactedSource(target: HTMLCanvasElement, src: HTMLCanvasElement, l
     const w = Math.min(src.width - x, Math.round(Math.abs(a.x2 - a.x1)));
     const h = Math.min(src.height - y, Math.round(Math.abs(a.y2 - a.y1)));
     if (w < 2 || h < 2) continue;
+    if (a.seed === undefined) a.seed = createRedactSeed();
+    entries.push({ ann: a, rect: { x, y, w, h } });
+  }
 
-    if (a.tool === "blur") {
-      const factor = Math.max(2, Math.round(a.size * 0.9));
-      const sw = Math.max(1, Math.round(w / factor));
-      const sh = Math.max(1, Math.round(h / factor));
-      const tmp = document.createElement("canvas");
-      tmp.width = sw;
-      tmp.height = sh;
-      const tmpCtx = tmp.getContext("2d")!;
-      tmpCtx.imageSmoothingEnabled = true;
-      tmpCtx.drawImage(target, x, y, w, h, 0, 0, sw, sh);
-      tctx.save();
-      tctx.beginPath();
-      tctx.rect(x, y, w, h);
-      tctx.clip();
-      tctx.imageSmoothingEnabled = true;
-      tctx.filter = `blur(${Math.max(2, Math.round(a.size * 0.5))}px)`;
-      tctx.drawImage(tmp, 0, 0, sw, sh, x, y, w, h);
-      tctx.filter = "none";
-      tctx.restore();
-    } else {
-      const block = Math.max(4, Math.round(a.size * 1.1));
-      const sw = Math.max(1, Math.ceil(w / block));
-      const sh = Math.max(1, Math.ceil(h / block));
-      const tmp = document.createElement("canvas");
-      tmp.width = sw;
-      tmp.height = sh;
-      const tmpCtx = tmp.getContext("2d")!;
-      tmpCtx.drawImage(target, x, y, w, h, 0, 0, sw, sh);
-      tctx.save();
-      tctx.imageSmoothingEnabled = false;
-      tctx.drawImage(tmp, 0, 0, sw, sh, x, y, w, h);
-      tctx.restore();
-    }
+  if (entries.length === 0) return;
+  const allRects = entries.map((e) => e.rect);
+
+  for (const { ann, rect } of entries) {
+    const patch = renderSecureRedactPatch(
+      src,
+      rect,
+      allRects,
+      ann.tool as "blur" | "pixel",
+      ann.size,
+      ann.seed!,
+    );
+    tctx.drawImage(patch, rect.x, rect.y);
   }
 }
 
@@ -933,6 +921,7 @@ function render(forExport = false): void {
 }
 
 function loadFromCanvas(next: HTMLCanvasElement): void {
+  clearRedactCache();
   sourceCanvas = next;
   annotations = [];
   undoStack = [];
@@ -1014,6 +1003,7 @@ function applyCrop(): void {
   next.height = h;
   next.getContext("2d")!.drawImage(sourceCanvas, x, y, w, h, 0, 0, w, h);
   pushUndo(annotations, sourceCanvas);
+  clearRedactCache();
   sourceCanvas = next;
   annotations = annotations.map((a) => ({
     ...a,
@@ -1405,6 +1395,7 @@ function initControls(): void {
       source: prev.source && sourceCanvas ? cloneCanvas(sourceCanvas) : undefined,
     });
     if (prev.source) {
+      clearRedactCache();
       sourceCanvas = prev.source;
       resetView();
     }
@@ -1422,6 +1413,7 @@ function initControls(): void {
       source: next.source && sourceCanvas ? cloneCanvas(sourceCanvas) : undefined,
     });
     if (next.source) {
+      clearRedactCache();
       sourceCanvas = next.source;
       resetView();
     }
@@ -1566,6 +1558,7 @@ function initControls(): void {
       tool: activeTool,
       color: activeColor,
       size: strength,
+      seed: activeTool === "blur" || activeTool === "pixel" ? createRedactSeed() : undefined,
       borderWidth: activeTool === "spotlight" ? spotBorder : undefined,
       x1: p.x,
       y1: p.y,

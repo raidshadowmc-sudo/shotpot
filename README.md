@@ -2,7 +2,7 @@
   <h1>shotpot</h1>
   <p>A small, offline screenshot editor for Windows. Capture a region, hide private details, mark what matters, and copy a clean image in seconds.</p>
   <p>
-    <a href="https://github.com/raidshadowmc-sudo/shotpot/releases/latest">Download v0.1.0</a>
+    <a href="https://github.com/raidshadowmc-sudo/shotpot/releases/latest">Download v0.1.1</a>
     &middot;
     <a href="#features">Features</a>
     &middot;
@@ -34,7 +34,9 @@ Inside the editor, Spotlight lets you draw attention to a single card or button.
 
 ### Hide private data and annotate
 
-Use Blur or Pixelate to cover API keys, emails, or account names. Both effects are baked into the exported pixels so nothing can be recovered underneath.
+Standard blur and pixelation tools calculate output pixels from the hidden text underneath, which allows neural networks and tools like Depix to recover passwords, keys, and emails.
+
+shotpot handles both Blur and Pixelate differently. Neither tool ever reads a single pixel inside a redacted box or within a 2px safety margin around its border. Adjacent or overlapping redactions are also masked out so one box can never sample pixels from another. Instead, shotpot smoothly interpolates the outer background border (using a median-filtered Coons patch) and synthesizes frosted decoy texture or mosaic tiles from a random cryptographic seed (`crypto.getRandomValues`). Because zero bits of the hidden area enter the output, there is nothing left for AI models or deconvolution tools to reverse.
 
 For quick guides and bug reports, shotpot includes arrows, rectangles, ellipses, freehand drawing, auto-numbered step badges (`1`, `2`, `3`), inline text labels, an eyedropper, and cropping. Cropping is part of your undo history, so `Ctrl+Z` restores the full canvas if you change your mind.
 
@@ -56,7 +58,7 @@ When you need to compare a screenshot against another window, click `Pin` in the
 
 Grab the latest Windows installer from the [Releases page](https://github.com/raidshadowmc-sudo/shotpot/releases/latest):
 
-- File: `shotpot_0.1.0_x64-setup.exe` (2.33 MiB, Windows 10/11 x64)
+- File: `shotpot_0.1.1_x64-setup.exe` (Windows 10/11 x64)
 - Saved PNG files go to `Pictures/shotpot` by default
 - If `Ctrl+Shift+S` is already taken by another app, shotpot automatically falls back to `Alt+Shift+S`, `Ctrl+Alt+S`, or `F9`
 
@@ -84,6 +86,7 @@ All editor shortcuts are bound by physical key position, so they work the same o
 
 ## Privacy
 
+- Zero-leak redaction: Blur and Pixelate never read hidden pixels, verified by automated bit-for-bit tests (`npm run test:redact`)
 - No network requests, accounts, analytics, or crash uploads
 - Strict Content Security Policy (`default-src 'self'`)
 - `IBM Plex Sans` (Latin and Cyrillic) is bundled inside the app
@@ -95,6 +98,7 @@ Requirements: Node.js 22+, Rust 1.92+ (`stable-x86_64-pc-windows-msvc`), and the
 
 ```powershell
 npm install
+npm run test:redact
 npm run build
 cd src-tauri
 cargo test --lib
@@ -102,7 +106,7 @@ cd ..
 npm run tauri build
 ```
 
-The built NSIS installer will appear at `src-tauri/target/release/bundle/nsis/shotpot_0.1.0_x64-setup.exe`.
+The built NSIS installer will appear at `src-tauri/target/release/bundle/nsis/shotpot_0.1.1_x64-setup.exe`.
 
 ## License
 

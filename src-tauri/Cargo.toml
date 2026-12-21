@@ -1,6 +1,6 @@
 [package]
 name = "shotpot"
-version = "0.1.0"
+version = "0.1.1"
 description = "shotpot: fast offline screenshot beautifier, redactor, and annotator"
 authors = ["shotpot"]
 license = "MIT"
